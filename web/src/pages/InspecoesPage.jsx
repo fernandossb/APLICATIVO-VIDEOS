@@ -23,9 +23,16 @@ function unicos(lista, campo) {
   );
 }
 
-export default function InspecoesPage({ active }) {
+function novaInspecao(usuario) {
+  const hoje = new Date();
+  const data = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+  const nome = usuario?.user_metadata?.nome || usuario?.user_metadata?.full_name || usuario?.user_metadata?.name || usuario?.email?.split("@")[0]?.replace(/[._]/g, " ") || "";
+  return { ...emptyInspecao(), dataInspecao: data, inspetora: nome };
+}
+
+export default function InspecoesPage({ active, usuario }) {
   const [inspecoes, setInspecoes] = useState([]);
-  const [inspecao, setInspecao] = useState(emptyInspecao());
+  const [inspecao, setInspecao] = useState(() => novaInspecao(usuario));
   const [status, setStatus] = useState("");
   const [busca, setBusca] = useState("");
   const [filtroFornecedor, setFiltroFornecedor] = useState("");
@@ -51,16 +58,19 @@ export default function InspecoesPage({ active }) {
         await new Promise((resolve) => setTimeout(resolve, 1500));
         if (consulta !== consultaAtual.current) return;
         const { data, error: erroConsulta } = await supabase.from("consultas_op").select("estado,resultado").eq("id", pedido.id).single();
+        if (consulta !== consultaAtual.current) return;
         if (erroConsulta) { setStatusOp("Não foi possível consultar a resposta."); return; }
         if (data.estado === "erro") { setStatusOp("Falha na consulta ao SISPLAN."); return; }
         if (data.estado !== "concluido") continue;
         if (!data.resultado?.encontrado) { setStatusOp("OP não encontrada no SISPLAN."); return; }
         const resultado = data.resultado;
         const cores = [...new Set((resultado.grade || []).map((item) => `${item.cor} - ${item.cor_nome}`))];
-        setInspecao((atual) => ({ ...atual, referencia: resultado.codigo || "", produto: resultado.descricao || "", fornecedor: resultado.faccoes?.length === 1 ? resultado.faccoes[0].nome : "", cor: cores.length === 1 ? cores[0] : "", tamanho: "" }));
+        setInspecao((atual) => ({ ...atual, referencia: resultado.codigo || "", produto: resultado.descricao || "", fornecedor: resultado.faccoes?.length === 1 ? resultado.faccoes[0].nome : "", cor: cores.length === 1 ? cores[0] : "", tamanho: "", setoresOp: resultado.setores || [], setorAtual: "", setorResponsavel: "" }));
         setGradeOp(resultado.grade || []);
         setFaccoesOp(resultado.faccoes || []);
-        setStatusOp(resultado.grade?.length ? "Selecione a cor e o tamanho da OP." : "OP encontrada sem grade cadastrada.");
+        if (!resultado.setores?.length) setStatusOp("Não foi possível identificar o roteiro de setores desta OP.");
+        else if (resultado.faccoes?.length > 1) setStatusOp("Selecione a facção e o setor atual da inspeção.");
+        else setStatusOp("Selecione o setor atual da inspeção e o tamanho.");
         return;
       }
       if (consulta === consultaAtual.current) setStatusOp("O conector está indisponível. Tente novamente.");
@@ -85,7 +95,7 @@ export default function InspecoesPage({ active }) {
   const setField = (key) => (e) => setInspecao({ ...inspecao, [key]: e.target.value });
 
   const handleNew = () => {
-    setInspecao(emptyInspecao());
+    setInspecao(novaInspecao(usuario));
     setStatus("");
   };
 
@@ -311,19 +321,30 @@ export default function InspecoesPage({ active }) {
               </label>
               <label>
                 Facção
-                <input value={inspecao.fornecedor} onChange={setField("fornecedor")} placeholder="Nome da facção" />
+                <input value={inspecao.fornecedor} onChange={setField("fornecedor")} list="faccoes-da-op" placeholder="Nome da facção" />
+                <datalist id="faccoes-da-op">{faccoesOp.map((f) => <option key={f.codigo} value={f.nome} />)}</datalist>
               </label>
-              {faccoesOp.length > 1 && <label>
-                Facções encontradas na OP
-                <select value={faccoesOp.some((f) => f.nome === inspecao.fornecedor) ? inspecao.fornecedor : ""} onChange={setField("fornecedor")}>
-                  <option value="">Selecione...</option>
-                  {faccoesOp.map((f) => <option key={f.codigo} value={f.nome}>{f.codigo} - {f.nome}</option>)}
-                </select>
-              </label>}
               <label>
                 OP
-                <input value={inspecao.op} onChange={setField("op")} placeholder="Ordem de produção" />
+                <input value={inspecao.op} onChange={(e) => {
+                  const op = e.target.value;
+                  setInspecao((atual) => atual.id ? { ...atual, op } : { ...atual, op, fornecedor: "", produto: "", referencia: "", cor: "", tamanho: "", setoresOp: [], setorAtual: "", setorResponsavel: "" });
+                }} placeholder="Ordem de produção" />
                 {statusOp && <span className="hint" role="status">{statusOp}</span>}
+              </label>
+              <label>
+                Setor atual da inspeção
+                <select value={inspecao.setorAtual || ""} onChange={(e) => setInspecao((atual) => ({ ...atual, setorAtual: e.target.value, setorResponsavel: "" }))}>
+                  <option value="">Selecione...</option>
+                  {(inspecao.setoresOp || []).map((setor) => <option key={setor.setor} value={setor.setor}>{setor.setor} - {setor.descricao}</option>)}
+                </select>
+              </label>
+              <label>
+                Setor responsável pelo reprocesso
+                <select value={inspecao.setorResponsavel || ""} onChange={setField("setorResponsavel")} disabled={!inspecao.setorAtual}>
+                  <option value="">Selecione...</option>
+                  {(inspecao.setoresOp || []).filter((setor) => Number(setor.ordem) <= Number((inspecao.setoresOp || []).find((item) => item.setor === inspecao.setorAtual)?.ordem)).map((setor) => <option key={setor.setor} value={setor.setor}>{setor.setor} - {setor.descricao}</option>)}
+                </select>
               </label>
               <label>
                 Produto

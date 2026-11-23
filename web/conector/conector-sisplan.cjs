@@ -23,8 +23,19 @@ async function consultar(numero) {
       where i.numero = $1 order by i.cor, i.tam`, [numero]);
     const faccoes = await db.query(`select distinct f.codcli as codigo, e.nome
       from sisplan.faccao_001 f join sisplan.entidade_001 e on e.codcli = f.codcli
-      where f.numero = $1 and nullif(trim(e.nome), '') is not null order by e.nome`, [numero]);
-    return { encontrado: true, codigo: ordem.rows[0].codigo, descricao: produto.rows[0].descricao, grade: grade.rows, faccoes: faccoes.rows };
+      where f.numero = $1 and f.codcli <> '00001' and nullif(trim(e.nome), '') is not null order by e.nome`, [numero]);
+    const fluxos = await db.query(`select distinct fluxo from sisplan.faccao_001
+      where numero = $1 and nullif(trim(fluxo), '') is not null`, [numero]);
+    let setores = [];
+    if (fluxos.rowCount === 1) {
+      const roteiro = await db.query(`select setor, descricao, ordem from sisplan.fluxo_001
+        where codigo = $1 and ordem is not null and nullif(trim(setor), '') is not null
+        order by ordem, setor`, [fluxos.rows[0].fluxo]);
+      const codigos = new Set(roteiro.rows.map((item) => item.setor));
+      const posicoes = new Set(roteiro.rows.map((item) => Number(item.ordem)));
+      if (codigos.size === roteiro.rowCount && posicoes.size === roteiro.rowCount) setores = roteiro.rows;
+    }
+    return { encontrado: true, codigo: ordem.rows[0].codigo, descricao: produto.rows[0].descricao, grade: grade.rows, faccoes: faccoes.rows, setores };
   } finally {
     await db.query('ROLLBACK').catch(() => {});
     await db.end();
