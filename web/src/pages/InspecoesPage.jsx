@@ -4,6 +4,7 @@ import { supabase, supabaseConfigured } from "../lib/supabase";
 import { embutirImagemUnica, nomeDoArquivoNoBucket, rehospedarImagemUnica } from "../lib/imagens";
 import { calcPercentuais, formatPercentual } from "../lib/qualidadeMetrics";
 import { causasDefeito, emptyInspecao, statusInspecao } from "../data/constants";
+import { preencherDadosInspecao } from "../lib/inspecaoDefaults";
 import ImageSlot from "../components/FichaForm/ImageSlot";
 import SearchBox from "../components/SearchBox";
 
@@ -24,10 +25,7 @@ function unicos(lista, campo) {
 }
 
 function novaInspecao(usuario) {
-  const hoje = new Date();
-  const data = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-  const nome = usuario?.user_metadata?.nome || usuario?.user_metadata?.full_name || usuario?.user_metadata?.name || usuario?.email?.split("@")[0]?.replace(/[._]/g, " ") || "";
-  return { ...emptyInspecao(), dataInspecao: data, inspetora: nome };
+  return preencherDadosInspecao(emptyInspecao(), usuario);
 }
 
 export default function InspecoesPage({ active, usuario }) {
@@ -107,7 +105,12 @@ export default function InspecoesPage({ active, usuario }) {
   const handleSave = async () => {
     setStatus("Salvando...");
     try {
-      const { record, persistedTo } = await inspecoesStore.save(inspecao);
+      const dados = preencherDadosInspecao(inspecao, usuario);
+      if (!dados.inspetora) {
+        setStatus("Informe o nome da inspetora antes de salvar.");
+        return;
+      }
+      const { record, persistedTo } = await inspecoesStore.save(dados);
       setInspecao(record);
       await refresh();
       setStatus(
