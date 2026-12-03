@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { inspecoesStore } from "../lib/storage";
-import { causasDefeito, filtrosDashboardVazios, statusInspecao } from "../data/constants";
+import { filtrosDashboardVazios, statusInspecao } from "../data/constants";
 import {
   agregarPor,
   evolucaoDiaria,
@@ -20,7 +20,7 @@ function unicos(lista, campo) {
   return Array.from(new Set(lista.map((i) => i[campo]).filter(Boolean)));
 }
 
-export default function QualidadeDashboardPage({ active }) {
+export default function QualidadeDashboardPage({ active, causasCatalogo = [] }) {
   const [todas, setTodas] = useState([]);
   const [filtros, setFiltros] = useState(filtrosDashboardVazios);
 
@@ -41,6 +41,7 @@ export default function QualidadeDashboardPage({ active }) {
 
   const fornecedores = unicos(todas, "fornecedor");
   const inspetoras = unicos(todas, "inspetora");
+  const causas = [...new Set([...causasCatalogo.map((causa) => causa.nome), ...unicos(todas, "causaPrincipal"), "Outro"])];
 
   return (
     <main className="workspace">
@@ -97,7 +98,7 @@ export default function QualidadeDashboardPage({ active }) {
               <span>Causa</span>
               <select value={filtros.causa} onChange={setFiltro("causa")}>
                 <option value="">Todas</option>
-                {causasDefeito.map((c) => (
+                {causas.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

@@ -3,8 +3,9 @@ import { inspecoesStore } from "../lib/storage";
 import { supabase, supabaseConfigured } from "../lib/supabase";
 import { embutirImagemUnica, nomeDoArquivoNoBucket, rehospedarImagemUnica } from "../lib/imagens";
 import { calcPercentuais, formatPercentual } from "../lib/qualidadeMetrics";
-import { causasDefeito, emptyInspecao, statusInspecao } from "../data/constants";
+import { emptyInspecao, statusInspecao } from "../data/constants";
 import { preencherDadosInspecao } from "../lib/inspecaoDefaults";
+import { exigeObservacoes, faltaObservacaoParaOutro } from "../lib/inspecaoValidacao";
 import ImageSlot from "../components/FichaForm/ImageSlot";
 import SearchBox from "../components/SearchBox";
 
@@ -28,7 +29,7 @@ function novaInspecao(usuario) {
   return preencherDadosInspecao(emptyInspecao(), usuario);
 }
 
-export default function InspecoesPage({ active, usuario }) {
+export default function InspecoesPage({ active, usuario, causasCatalogo = [], erroCausas }) {
   const [inspecoes, setInspecoes] = useState([]);
   const [inspecao, setInspecao] = useState(() => novaInspecao(usuario));
   const [status, setStatus] = useState("");
@@ -106,6 +107,10 @@ export default function InspecoesPage({ active, usuario }) {
     setStatus("Salvando...");
     try {
       const dados = preencherDadosInspecao(inspecao, usuario);
+      if (faltaObservacaoParaOutro(dados)) {
+        setStatus("Preencha as observações quando selecionar a causa Outro.");
+        return;
+      }
       if (!dados.inspetora) {
         setStatus("Informe o nome da inspetora antes de salvar.");
         return;
@@ -197,6 +202,8 @@ export default function InspecoesPage({ active, usuario }) {
   };
 
   const percentuais = calcPercentuais(inspecao);
+  const outroSelecionado = exigeObservacoes(inspecao);
+  const opcoesCausas = [...new Set([...causasCatalogo.map((causa) => causa.nome), inspecao.causaPrincipal, ...(inspecao.causasAdicionais || [])].filter((causa) => causa && causa !== "Outro")), "Outro"];
 
   const fornecedores = useMemo(() => unicos(inspecoes, "fornecedor"), [inspecoes]);
 
@@ -384,7 +391,7 @@ export default function InspecoesPage({ active, usuario }) {
                 <input value={inspecao.qtdAprovada} onChange={setField("qtdAprovada")} />
               </label>
               <label>
-                Qtd. com defeito
+                Qtd. de 2ª qualidade
                 <input value={inspecao.qtdDefeito} onChange={setField("qtdDefeito")} />
               </label>
               <label>
@@ -399,7 +406,7 @@ export default function InspecoesPage({ active, usuario }) {
                 <strong>{formatPercentual(percentuais.percentualAprovacao)}</strong>
               </div>
               <div>
-                <span>% defeito</span>
+                <span>% 2ª qualidade</span>
                 <strong>{formatPercentual(percentuais.percentualDefeito)}</strong>
               </div>
               <div>
@@ -409,11 +416,12 @@ export default function InspecoesPage({ active, usuario }) {
             </div>
 
             <h3 className="sub">Causas</h3>
+            {erroCausas && <p role="status">{erroCausas}</p>}
             <label>
               Causa principal
               <select value={inspecao.causaPrincipal} onChange={setField("causaPrincipal")}>
                 <option value="">Selecione...</option>
-                {causasDefeito.map((c) => (
+                {opcoesCausas.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -425,7 +433,7 @@ export default function InspecoesPage({ active, usuario }) {
               Causas adicionais
             </span>
             <div className="chip-grid">
-              {causasDefeito.map((c) => {
+              {opcoesCausas.map((c) => {
                 const marcado = (inspecao.causasAdicionais || []).includes(c);
                 return (
                   <label className="check-chip" key={c}>
@@ -436,16 +444,16 @@ export default function InspecoesPage({ active, usuario }) {
               })}
             </div>
 
-            {(inspecao.causaPrincipal === "Outro" || (inspecao.causasAdicionais || []).includes("Outro")) && (
+            {inspecao.outraCausa && (
               <label className="full-width" style={{ marginTop: 20 }}>
-                Descreva a razão do reprocesso
+                Razão do reprocesso registrada anteriormente
                 <textarea rows={3} value={inspecao.outraCausa || ""} onChange={setField("outraCausa")} />
               </label>
             )}
 
             <label className="full-width" style={{ marginTop: 20 }}>
-              Observações
-              <textarea rows={3} value={inspecao.observacoes} onChange={setField("observacoes")} />
+              Observações{outroSelecionado ? " (obrigatório para Outro)" : ""}
+              <textarea rows={3} value={inspecao.observacoes || ""} onChange={setField("observacoes")} aria-required={outroSelecionado} />
             </label>
 
             <div className="field-grid-edit" style={{ marginTop: 8 }}>

@@ -159,6 +159,7 @@ export function rankingFornecedores(lista) {
         score,
       };
     })
+    .filter((item) => item.totalReprocessado > 0)
     .sort((a, b) => b.score - a.score)
     .map((item, i) => ({ ...item, posicao: i + 1 }));
 }

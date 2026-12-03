@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import logoUp from "./assets/logo-up.webp";
 import FichasPage from "./pages/FichasPage";
 import OperacoesPage from "./pages/OperacoesPage";
 import QualidadeDashboardPage from "./pages/QualidadeDashboardPage";
 import InspecoesPage from "./pages/InspecoesPage";
+import CausasReprocessoPage from "./pages/CausasReprocessoPage";
 import PcpDashboardPage from "./pages/pcp/PcpDashboardPage";
 import PcpProgramacaoPage from "./pages/pcp/PcpProgramacaoPage";
 import PcpPrioridadesPage from "./pages/pcp/PcpPrioridadesPage";
@@ -20,6 +21,7 @@ import { PcpProvider } from "./lib/pcp/PcpContext";
 import { getSession, onAuthStateChange, signOut, emailParaUsuario } from "./lib/auth";
 import { supabaseConfigured } from "./lib/supabase";
 import { NAV } from "./data/constants";
+import { listarCausas } from "./lib/causasReprocesso";
 
 const PAGES = {
   "ficha-tecnica": FichasPage,
@@ -36,6 +38,7 @@ const PAGES = {
   "compras-relatorios": ComprasRelatoriosPage,
   "qualidade-dashboard": QualidadeDashboardPage,
   "qualidade-inspecoes": InspecoesPage,
+  "qualidade-causas": CausasReprocessoPage,
 };
 
 const MOBILE_QUERY = "(max-width: 860px)";
@@ -43,6 +46,9 @@ const MOBILE_QUERY = "(max-width: 860px)";
 export default function App() {
   const [view, setView] = useState("qualidade-dashboard");
   const [sessao, setSessao] = useState(supabaseConfigured ? undefined : null);
+  const [causasCatalogo, setCausasCatalogo] = useState([]);
+  const [erroCausas, setErroCausas] = useState("Carregando causas...");
+  const consultaCausas = useRef(0);
   // No celular os painéis (menu + lista da página) começam escondidos, já que não cabem do
   // lado do conteúdo — no computador começam abertos, como sempre foi.
   const [painelAberto, setPainelAberto] = useState(() => !window.matchMedia(MOBILE_QUERY).matches);
@@ -53,6 +59,20 @@ export default function App() {
     const subscription = onAuthStateChange(setSessao);
     return () => subscription.unsubscribe();
   }, []);
+
+  const atualizarCausas = useCallback(async () => {
+    const consulta = ++consultaCausas.current;
+    try {
+      const causas = await listarCausas();
+      if (consulta === consultaCausas.current) { setCausasCatalogo(causas); setErroCausas(""); }
+    } catch (erro) {
+      if (consulta === consultaCausas.current) setErroCausas(`Não foi possível carregar as causas: ${erro.message}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (sessao || !supabaseConfigured) atualizarCausas();
+  }, [sessao, view, atualizarCausas]);
 
   if (sessao === undefined) {
     return <div className="app-loading">Carregando...</div>;
@@ -122,7 +142,7 @@ export default function App() {
         <div className="app-body">
           {Object.entries(PAGES).map(([key, Page]) => (
             <div className="page" key={key} hidden={view !== key}>
-              <Page key={`${key}-${sessao?.user?.id || "anon"}`} active={view === key} usuario={sessao?.user} />
+              <Page key={`${key}-${sessao?.user?.id || "anon"}`} active={view === key} usuario={sessao?.user} causasCatalogo={causasCatalogo} atualizarCausas={atualizarCausas} erroCausas={erroCausas} />
             </div>
           ))}
         </div>

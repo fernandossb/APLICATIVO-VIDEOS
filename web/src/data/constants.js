@@ -132,6 +132,7 @@ export const NAV = [
     items: [
       { key: "qualidade-dashboard", label: "Dashboard" },
       { key: "qualidade-inspecoes", label: "Inspeções" },
+      { key: "qualidade-causas", label: "Causas de reprocesso" },
     ],
   },
 ];
