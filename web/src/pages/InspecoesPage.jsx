@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { inspecoesStore } from "../lib/storage";
 import { supabase, supabaseConfigured } from "../lib/supabase";
 import { embutirImagemUnica, nomeDoArquivoNoBucket, rehospedarImagemUnica } from "../lib/imagens";
-import { calcPercentuais, formatPercentual } from "../lib/qualidadeMetrics";
+import { calcPercentuais, formatNumero, formatPercentual, totalDefeitos } from "../lib/qualidadeMetrics";
 import { emptyInspecao, statusInspecao } from "../data/constants";
 import { preencherDadosInspecao } from "../lib/inspecaoDefaults";
 import { exigeObservacoes, faltaObservacaoParaOutro } from "../lib/inspecaoValidacao";
@@ -115,7 +115,7 @@ export default function InspecoesPage({ active, usuario, causasCatalogo = [], er
         setStatus("Informe o nome da inspetora antes de salvar.");
         return;
       }
-      const { record, persistedTo } = await inspecoesStore.save(dados);
+      const { record, persistedTo } = await inspecoesStore.save({ ...dados, qtdTotalDefeitos: totalDefeitos(dados) });
       setInspecao(record);
       await refresh();
       setStatus(
@@ -185,7 +185,7 @@ export default function InspecoesPage({ active, usuario, causasCatalogo = [], er
       for (const item of lista) {
         const { id, ...resto } = item;
         resto.fotoUrl = await rehospedarImagemUnica(resto.fotoUrl);
-        await inspecoesStore.save(resto);
+        await inspecoesStore.save({ ...resto, qtdTotalDefeitos: totalDefeitos(resto) });
         importadas++;
       }
       await refresh();
@@ -397,6 +397,14 @@ export default function InspecoesPage({ active, usuario, causasCatalogo = [], er
               <label>
                 Qtd. reprocesso
                 <input value={inspecao.qtdReprocesso} onChange={setField("qtdReprocesso")} />
+              </label>
+              <label>
+                Qtd. perda/doação
+                <input value={inspecao.qtdPerdaDoacao ?? ""} onChange={setField("qtdPerdaDoacao")} />
+              </label>
+              <label>
+                Defeitos
+                <input value={formatNumero(totalDefeitos(inspecao))} readOnly />
               </label>
             </div>
 

@@ -3,6 +3,30 @@ export function toNumber(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
+export function totalDefeitos(inspecao) {
+  return toNumber(inspecao.qtdDefeito) + toNumber(inspecao.qtdReprocesso) + toNumber(inspecao.qtdPerdaDoacao);
+}
+
+const SEM_SETOR = "__sem_setor__";
+
+function codigoSetor(inspecao) {
+  return String(inspecao.setorResponsavel || "").trim() || SEM_SETOR;
+}
+
+export function agregarPorSetor(lista) {
+  const grupos = new Map();
+  for (const inspecao of lista) {
+    const codigo = codigoSetor(inspecao);
+    const setor = (inspecao.setoresOp || []).find((item) => String(item.setor) === codigo);
+    const label = codigo === SEM_SETOR ? "Não informado" : setor?.descricao ? `${codigo} - ${setor.descricao}` : codigo;
+    if (!grupos.has(codigo)) grupos.set(codigo, { codigo, label, value: 0 });
+    const grupo = grupos.get(codigo);
+    if (setor?.descricao && grupo.label === codigo) grupo.label = label;
+    grupo.value += toNumber(inspecao.qtdReprocesso);
+  }
+  return [...grupos.values()].sort((a, b) => b.value - a.value || a.label.localeCompare(b.label, "pt-BR"));
+}
+
 function round1(n) {
   return Number.isFinite(n) ? Math.round(n * 10) / 10 : 0;
 }
@@ -45,6 +69,7 @@ export function filtrarInspecoes(lista, filtros) {
     if (filtros.dataFinal && i.dataInspecao > filtros.dataFinal) return false;
     if (filtros.inspetora && i.inspetora !== filtros.inspetora) return false;
     if (filtros.fornecedor && i.fornecedor !== filtros.fornecedor) return false;
+    if (filtros.setor && codigoSetor(i) !== filtros.setor) return false;
     if (filtros.produto && !contemTexto(i.produto, filtros.produto)) return false;
     if (filtros.causa && i.causaPrincipal !== filtros.causa) return false;
     if (filtros.status && i.status !== filtros.status) return false;

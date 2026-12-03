@@ -3,6 +3,7 @@ import { inspecoesStore } from "../lib/storage";
 import { filtrosDashboardVazios, statusInspecao } from "../data/constants";
 import {
   agregarPor,
+  agregarPorSetor,
   evolucaoDiaria,
   filtrarInspecoes,
   formatNumero,
@@ -36,11 +37,13 @@ export default function QualidadeDashboardPage({ active, causasCatalogo = [] }) 
   const porCausa = useMemo(() => agregarPor(inspecoes, "causaPrincipal").slice(0, 8), [inspecoes]);
   const porProduto = useMemo(() => agregarPor(inspecoes, "produto").slice(0, 8), [inspecoes]);
   const porInspetora = useMemo(() => agregarPor(inspecoes, "inspetora").slice(0, 8), [inspecoes]);
+  const porSetor = useMemo(() => agregarPorSetor(inspecoes), [inspecoes]);
   const evolucao = useMemo(() => evolucaoDiaria(inspecoes), [inspecoes]);
   const ranking = useMemo(() => rankingFornecedores(inspecoes), [inspecoes]);
 
   const fornecedores = unicos(todas, "fornecedor");
   const inspetoras = unicos(todas, "inspetora");
+  const setores = useMemo(() => agregarPorSetor(todas), [todas]);
   const causas = [...new Set([...causasCatalogo.map((causa) => causa.nome), ...unicos(todas, "causaPrincipal"), "Outro"])];
 
   return (
@@ -88,6 +91,13 @@ export default function QualidadeDashboardPage({ active, causasCatalogo = [] }) 
                     {i}
                   </option>
                 ))}
+              </select>
+            </label>
+            <label className="field compact-field">
+              <span>Setor responsável</span>
+              <select value={filtros.setor} onChange={setFiltro("setor")}>
+                <option value="">Todos</option>
+                {setores.map((setor) => <option key={setor.codigo} value={setor.codigo}>{setor.label}</option>)}
               </select>
             </label>
             <label className="field compact-field">
@@ -160,6 +170,10 @@ export default function QualidadeDashboardPage({ active, causasCatalogo = [] }) 
               <article className="chart-panel">
                 <h2>Reprocesso por inspetora</h2>
                 <BarList data={porInspetora} valueLabel={(d) => `${formatNumero(d.value)} peças`} />
+              </article>
+              <article className="chart-panel">
+                <h2>Reprocesso por setor responsável</h2>
+                <BarList data={porSetor} valueLabel={(d) => `${formatNumero(d.value)} peças`} />
               </article>
             </section>
 
